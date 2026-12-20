@@ -119,6 +119,33 @@ test("keeps sourced starting values when the model fails and never labels them A
   await expect(page.getByLabel("Annual HOA or association cost", { exact: true })).toHaveValue("");
   await expect(page.locator(".starting-estimates")).not.toContainText("Cost allowances prepared by");
 });
+for (const action of ["refresh", "research again"] as const) {
+  test(`removes unsupported automatic values on ${action} while preserving edits`, async ({ page }) => {
+    await setup(page);
+    const allowance = item("renovation.allowance", 30000, "model_allowance", 10000, 65000);
+    let hasEstimates = true;
+    await page.route("**/api/estimates", route => {
+      const body = route.request().postDataJSON();
+      const estimates = hasEstimates ? [...seeds, allowance] : seeds.filter(seed => seed.field !== "rent.monthlyRent");
+      return route.fulfill({ json: { ...response(body, estimates), modelStatus: hasEstimates ? "available" : "unavailable", model: "fixture", message: "No current allowances" } });
+    });
+    const expectedRent = page.getByLabel("Expected monthly rent", { exact: true });
+    const annualTax = page.getByLabel("Annual property-tax assumption", { exact: true });
+    const baseRepair = page.getByLabel("Base unit cost 1", { exact: true });
+    await confirm(page);
+    await expect(expectedRent).toHaveValue("1700");
+    await expect(baseRepair).toHaveValue("30000");
+    await page.getByRole("tab", { name: "Rental", exact: true }).click();
+    await annualTax.fill("7777");
+    hasEstimates = false;
+    if (action === "refresh") await page.getByRole("button", { name: "Refresh starting values", exact: true }).click();
+    else await confirm(page);
+    await expect(page.locator(".starting-estimates")).toContainText("No current allowances");
+    await expect(expectedRent).toHaveValue("");
+    await expect(baseRepair).toHaveValue("");
+    await expect(annualTax).toHaveValue("7777");
+  });
+}
 test("reuses a saved estimate set on refresh and reload while preserving human edits", async ({ page }) => {
   await setup(page); let modelCalls = 0;
   const snapshot = { id: "a".repeat(64), generatedAt: "2026-10-23T12:00:00Z", reused: true };
@@ -136,6 +163,11 @@ test("reuses a saved estimate set on refresh and reload while preserving human e
   await page.getByRole("button", { name: "Refresh starting values", exact: true }).click();
   await expect(page.getByRole("button", { name: "Refresh starting values", exact: true })).toBeEnabled();
   await expect(page.getByLabel("Base unit cost 1", { exact: true })).toHaveValue("32000");
+  await confirm(page);
+  await expect(page.getByLabel("Base unit cost 1", { exact: true })).toHaveValue("32000");
+  await page.getByRole("button", { name: "Restore supplied starting values", exact: true }).click();
+  await confirm(page);
+  await expect(page.getByLabel("Base unit cost 1", { exact: true })).toHaveValue("30000");
   await page.reload(); await confirm(page);
   await expect(page.getByLabel("Base unit cost 1", { exact: true })).toHaveValue("30000");
   expect(modelCalls).toBe(0);

@@ -18,6 +18,12 @@ beforeEach(() => {
   calls.hazardsFor.mockResolvedValue({ status: "unavailable", message: "No flood fixture" });
   calls.analyzeEvidence.mockRejectedValue({ status: 503 });
 });
+it("returns a recoverable service error when the matched address has no available parcel response", async () => {
+  calls.parcelsAt.mockRejectedValue(new Error("Fixture parcel service offline"));
+  const response = await identify(request({ address }));
+  expect(response.status).toBe(503);
+  expect(await response.json()).toMatchObject({ choices: [], sourceFailures: 1, error: expect.stringContaining("Parcel matching is unavailable") });
+});
 it("binds extraction to the signed parcel and returns comparisons even when AI fails", async () => {
   const listing = issueListingReceipt(candidate);
   const found = await (await identify(request({ address, listing }))).json();

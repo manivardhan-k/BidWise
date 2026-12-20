@@ -61,7 +61,7 @@ test("recovers from a failed PDF renderer download while preserving the report a
   await page.getByLabel("NJ address", { exact: true }).fill(report.identity.address);
   await page.getByRole("button", { name: "Find property", exact: true }).click();
   await page.getByRole("button", { name: "Confirm this property", exact: true }).click();
-  await expect(page.getByText("AI analysis could not be completed.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("region", { name: "AI property analysis" }).getByText("No live model or map in this fixture")).toBeVisible();
   await page.getByRole("tab", { name: "Rental", exact: true }).click();
   await page.getByLabel("Annual property-tax assumption", { exact: true }).fill("7777");
   await page.route("**/_next/static/chunks/*.js", route => route.abort("failed"));

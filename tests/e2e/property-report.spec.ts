@@ -43,9 +43,11 @@ test("keeps a source conflict visible before and after selecting a parcel with m
   await expect(page.getByText("Parcel confirmed", { exact: true })).toHaveCount(0);
 });
 test("requires confirmation and preserves evidence during map and AI failures", async ({ page }) => {
-  await setup(page); await page.goto("/"); await confirm(page);
+  await setup(page);
+  await page.route("**/api/analysis", route => route.fulfill({ status: 400, json: { error: "Property confirmation is invalid or expired. Search again." } }));
+  await page.goto("/"); await confirm(page);
   await expect(page.getByRole("heading", { name: "The map is unavailable." })).toBeVisible();
-  await expect(page.getByText("AI analysis could not be completed. Your source records remain available.")).toBeVisible();
+  await expect(page.getByText("Property confirmation is invalid or expired. Search again.")).toBeVisible();
   await expect(page.getByText("No flood polygon was returned.", { exact: true })).toBeVisible();
   await expect(page.getByText("No polygon returned does not establish no flood risk.", { exact: true })).toBeVisible();
   await page.locator("#research").getByRole("button", { name: "Source for Assessed value" }).click();
@@ -77,7 +79,7 @@ test("preserves a URL and asks for an address without fetching the source", asyn
 });
 test("retains last retrieved evidence and rejects analysis when a source refresh fails", async ({ page }) => {
   await setup(page); await page.goto("/"); await confirm(page);
-  await expect(page.getByText("AI analysis could not be completed. Your source records remain available.")).toBeVisible();
+  await expect(page.getByText("Fixture AI unavailable", { exact: true })).toBeVisible();
   await page.route("**/api/analysis", route => route.fulfill({ json: {
     status: "unavailable", message: "Provider failed", revision: route.request().postDataJSON().revision, financeInputKey: JSON.stringify(route.request().postDataJSON().finance),
     records: { status: "unavailable", message: "Parcel source timed out" }, flood: availableFlood,

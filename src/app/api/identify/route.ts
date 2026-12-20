@@ -17,7 +17,10 @@ export async function POST(request: Request) {
     }
     try {
       const result = await findPropertyChoices(address, listingHash);
-      return json(result, !result.choices.length && result.sourceFailures ? 503 : 200);
+      if (!result.choices.length && result.sourceFailures) {
+        return json({ ...result, error: "Parcel matching is unavailable. Try again later; no guessed match was used." }, 503);
+      }
+      return json(result);
     } catch { return json({ error: "NJ address matching is unavailable. Try again later; no guessed match was used." }, 503); }
   } catch (error) { return inputFailure(error); }
 }

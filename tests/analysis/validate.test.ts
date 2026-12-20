@@ -28,6 +28,17 @@ describe("AI evidence guards", () => {
     expect(() => validateExtraction({ candidates: [{ ...candidate, claims: [{ ...candidate.claims[0], kind: "asking_price" }] }] }, text)).toThrow("rent");
     expect(() => validateExtraction({ candidates: [{ ...candidate, claims: [{ ...candidate.claims[0], snippet: "$2,375" }] }] }, text)).toThrow("period");
   });
+  it("requires the complete quoted dollar amount, even when the excerpt ends mid-amount", () => {
+    const address = "10 Sample St, Sample, NJ";
+    const check = (kind: "asking_price" | "monthly_rent", value: string, snippet: string, line: string) =>
+      validateExtraction({ candidates: [{ address, addressSnippet: address, claims: [{ kind, value, snippet }] }] }, `${address}\n${line}`);
+    expect(() => check("asking_price", "$420", "Asking $420,000", "Asking $420,000")).toThrow("complete amount");
+    expect(() => check("asking_price", "$420", "Asking $420", "Asking $420,000")).toThrow("complete amount");
+    expect(() => check("monthly_rent", "375", "Rent $2,375.50/mo", "Rent $2,375.50/mo")).toThrow("complete amount");
+    expect(() => check("monthly_rent", "$2,375", "Rent $2,375.50/mo", "Rent $2,375.50/mo")).toThrow("complete amount");
+    expect(check("asking_price", "420,000", "Asking $420,000.", "Asking $420,000.").candidates[0].claims[0].value).toBe("420,000");
+    expect(check("monthly_rent", "$2,375.50", "Rent $2,375.50/mo", "Rent $2,375.50/mo").candidates[0].claims[0].value).toBe("$2,375.50");
+  });
   it("rejects fabricated snippets even when extraction is valid JSON", () => {
     expect(() => validateExtraction({ candidates: [{ address: "123 Main St", addressSnippet: "123 Main St", claims: [{ kind: "asking_price", value: "$1", snippet: "$1" }] }] }, "123 Main St; price unavailable")).toThrow("Unsupported claim");
   });

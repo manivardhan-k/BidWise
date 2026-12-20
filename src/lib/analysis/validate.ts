@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isRentalPrice } from "./prices";
+import { isRentalPrice, quoteContainsCompleteAmount } from "./prices";
 import { originalQuotedArea } from "./quoted-area";
 
 export const listingCandidateSchema = z.object({
@@ -13,14 +13,17 @@ export const extractionSchema = z.object({ candidates: z.array(listingCandidateS
 export type ListingCandidate = z.infer<typeof listingCandidateSchema>;
 export type ListingClaim = ListingCandidate["claims"][number];
 export type ParsedProperty = { candidate: ListingCandidate; receipt: string };
+const priceKinds: ReadonlySet<ListingClaim["kind"]> = new Set(["asking_price", "monthly_rent", "opening_bid", "judgment"]);
 
 // Exact quotations establish textual support, not truth or correct attribution.
 // Target-context attribution still needs live adversarial checks and user confirmation.
 export function validateExtraction(body: unknown, suppliedText: string) {
   const result = extractionSchema.parse(body);
   const anchors = result.candidates.map(candidate => ({ candidate, start: suppliedText.indexOf(candidate.addressSnippet) })).sort((a, b) => a.start - b.start);
-  for (const candidate of result.candidates) {
+  for (const [index, { candidate, start }] of anchors.entries()) {
     if (!suppliedText.includes(candidate.addressSnippet) || !candidate.addressSnippet.includes(candidate.address)) throw new Error("Unsupported address quotation.");
+    const contextStart = index === 0 ? 0 : start;
+    const contextEnd = anchors[index + 1]?.start ?? suppliedText.length;
     for (const claim of candidate.claims) {
       if (claim.kind === "interior_area" && suppliedText.includes(claim.snippet) && !claim.snippet.includes(claim.value)) {
         claim.value = originalQuotedArea(claim.value, claim.snippet) ?? claim.value;
@@ -36,17 +39,16 @@ export function validateExtraction(body: unknown, suppliedText: string) {
         const statedYears = [...claim.snippet.matchAll(/\b(?:year\s+built|built(?:\s+in)?|construction\s+year|year\s+of\s+construction)\s*[:=–—-]?\s*(?:circa\s+|c\.\s*)?(\d{4})\b/gi)];
         if (!statedYears.some(match => match[1] === claim.value)) throw new Error("An explicit construction year is required; history dates are not build years.");
       }
-      if (anchors.length > 1) {
-        const index = anchors.findIndex(anchor => anchor.candidate === candidate);
-        const start = index === 0 ? 0 : anchors[index].start;
-        const end = anchors[index + 1]?.start ?? suppliedText.length;
-        let occurrence = suppliedText.indexOf(claim.snippet);
-        let supported = false;
-        while (occurrence >= 0) {
-          if (occurrence >= start && occurrence + claim.snippet.length <= end) { supported = true; break; }
+      let occurrence = suppliedText.indexOf(claim.snippet, contextStart);
+      if (occurrence < 0 || occurrence + claim.snippet.length > contextEnd) {
+        throw new Error("Claim belongs to another or ambiguous property context.");
+      }
+      if (priceKinds.has(claim.kind)) {
+        while (occurrence >= 0 && occurrence + claim.snippet.length <= contextEnd
+          && !quoteContainsCompleteAmount(suppliedText, occurrence, claim.snippet, claim.value)) {
           occurrence = suppliedText.indexOf(claim.snippet, occurrence + 1);
         }
-        if (!supported) throw new Error("Claim belongs to another or ambiguous property context.");
+        if (occurrence < 0 || occurrence + claim.snippet.length > contextEnd) throw new Error("The copied price must quote the complete amount.");
       }
     }
   }

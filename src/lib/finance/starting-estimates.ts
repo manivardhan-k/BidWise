@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { isRentalPrice } from "../analysis/prices";
-import { type FinanceInputs } from "./engines";
+import { copiedDollars, isRentalPrice } from "../analysis/prices";
+import { emptyFinance, type FinanceInputs } from "./engines";
 import type { ListingCandidate } from "../analysis/validate";
 import type { PropertyRecords, SourceResult } from "../property/types";
 import type { AreaBenchmarks } from "../providers/census";
@@ -40,22 +40,17 @@ export function modelEstimateEvidence(records: SourceResult<PropertyRecords>, ar
 export function modelStartingEstimates(body: z.infer<typeof modelEstimatesSchema>, checkedAt: string, model = "Gemini"): StartingEstimate[] {
   return body.estimates.map(item => ({ ...item, kind: "model_allowance", confidence: "low", rangeKind: "planning_range", sourceLabel: `${model} provisional planning allowance`, sourceDate: null, checkedAt, explanation: `${item.explanation} Model estimate, not a quote or established property condition. Basis: ${item.evidenceIds.join(", ")}.` }));
 }
-function dollars(text: string) {
-  if (!/^\$?\d+(?:,\d{3})*(?:\.\d{1,2})?$/.test(text.trim())) return null;
-  const value = Number(text.replace(/[$,]/g, ""));
-  return Number.isFinite(value) ? value : null;
-}
 export function baselineEstimates(records: SourceResult<PropertyRecords>, area: SourceResult<AreaBenchmarks>, listing?: ListingCandidate): EstimateBundle {
   const checkedAt = new Date().toISOString(), estimates: StartingEstimate[] = [], gaps: string[] = [];
   const facts = records.status === "available" ? records.data.facts : [];
   const fact = (id: string) => facts.find(item => item.id === id);
   const add = (field: EstimateField, value: number, low: number, high: number, explanation: string, extra: Partial<StartingEstimate> = {}) => estimates.push({ field, value, low, high, explanation, kind: "illustrative", confidence: "low", rangeKind: low === high ? "none" : "planning_range", sourceLabel: "BidWise editable planning assumption", sourceDate: null, checkedAt, ...extra });
   const asking = listing?.claims.filter(claim => claim.kind === "asking_price" && !isRentalPrice(claim.snippet)) ?? [];
-  const askValues = [...new Set(asking.map(claim => dollars(claim.value)))];
+  const askValues = [...new Set(asking.map(claim => copiedDollars(claim.value)))];
   if (askValues.length === 1 && askValues[0] !== null && askValues[0] > 0) add("flip.purchase", askValues[0], askValues[0], askValues[0], `Copied asking price: “${asking[0].snippet}”. Starting purchase assumption only, not an agreed price or valuation.`, { kind: "copied_claim", sourceLabel: "Unverified copied page" });
   else if (asking.length) gaps.push("A single unambiguous asking price could not be read. Opening bids and judgments are never substituted for purchase price.");
   const advertisedRent = listing?.claims.filter(claim => claim.kind === "monthly_rent") ?? [];
-  const rentValues = [...new Set(advertisedRent.map(claim => dollars(claim.value)))];
+  const rentValues = [...new Set(advertisedRent.map(claim => copiedDollars(claim.value)))];
   if (rentValues.length === 1 && rentValues[0] !== null && rentValues[0] > 0) add("rent.monthlyRent", rentValues[0], rentValues[0], rentValues[0], `Advertised monthly rent: “${advertisedRent[0].snippet}”. This is an unverified asking rent, not a signed lease, achieved income or rent forecast.`, { kind: "copied_claim", sourceLabel: "Unverified copied rental page" });
   else if (advertisedRent.length) gaps.push("The copied page did not supply one unambiguous monthly rent. Confirm the amount and rental period.");
   const units = fact("residential_units")?.value;
@@ -98,6 +93,17 @@ export function applyStartingEstimates(input: FinanceInputs, estimates: Starting
     }
   }
   return next; // User-entered invalid fields stay visible; the calculation/server boundaries validate them.
+}
+export function editedFinance(input: FinanceInputs, touched: ReadonlySet<string>): FinanceInputs {
+  const draft = emptyFinance();
+  for (const group of ["renovation", "flip", "rent"] as const) {
+    const defaults = draft[group] as Record<string, unknown>;
+    const current = input[group] as Record<string, unknown>;
+    for (const key of Object.keys(defaults)) {
+      if (touched.has(`${group}.${key}`)) defaults[key] = structuredClone(current[key]);
+    }
+  }
+  return draft;
 }
 export function changedFinanceFields(before: FinanceInputs, after: FinanceInputs) {
   const changed: string[] = [];

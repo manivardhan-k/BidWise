@@ -5,7 +5,7 @@ import PropertyMap from "../map/PropertyMap";
 import { Fact } from "../research/Fact";
 import { AddressInput } from "./AddressInput";
 import { StartingEstimates, type StartingState, type StartingResponse } from "../finance/StartingEstimates";
-import { applyStartingEstimates, changedFinanceFields, recordEvidenceKey } from "@/lib/finance/starting-estimates";
+import { applyStartingEstimates, changedFinanceFields, editedFinance, recordEvidenceKey } from "@/lib/finance/starting-estimates";
 import { FinanceWorkspace } from "../finance/FinanceWorkspace";
 import { emptyFinance, financeInputKey, financeSchema, type FinanceInputs } from "@/lib/finance/engines";
 import { ListingClaims } from "../research/ListingClaims";
@@ -77,9 +77,12 @@ export default function PropertyWorkspace() {
   useEffect(() => { if (choices.length) confirmationHeading.current?.focus(); }, [choices]);
   useEffect(() => { if (selected) summaryHeading.current?.focus(); }, [selected]);
   function beginResearch() {
-    if (selected && touched.current.size) {
-      if (drafts.current.size >= 10 && !drafts.current.has(selected.identity.pin)) drafts.current.delete(drafts.current.keys().next().value!);
-      drafts.current.set(selected.identity.pin, { finance: financeRef.current, touched: new Set(touched.current) });
+    if (selected) {
+      const { pin } = selected.identity;
+      if (touched.current.size) {
+        if (drafts.current.size >= 10 && !drafts.current.has(pin)) drafts.current.delete(drafts.current.keys().next().value!);
+        drafts.current.set(pin, { finance: editedFinance(financeRef.current, touched.current), touched: new Set(touched.current) });
+      } else drafts.current.delete(pin);
     }
     setDraftRestored(false);
     controller.current?.abort(); controller.current = new AbortController();
@@ -142,7 +145,11 @@ export default function PropertyWorkspace() {
       }
       sourceState.current = { records: result.records, flood: result.flood }; setSourceStale(false);
       setRecords(result.records); setFlood(result.flood); setReviewedFinanceKey(requestedFinanceKey); setAnalysis(result);
-    } catch { if (revision.current === current && analysisSerial.current === serial) setAnalysis({ status: "unavailable", message: "AI analysis could not be completed. Your source records remain available." }); }
+    } catch (error) {
+      if (revision.current !== current || analysisSerial.current !== serial) return;
+      const message = error instanceof Error ? error.message : "AI analysis could not be completed.";
+      setAnalysis({ status: "unavailable", message });
+    }
   }
   async function requestStarting(choice: PropertyChoice, current: number, signal: AbortSignal) {
     const serial = ++estimateSerial.current;
@@ -158,21 +165,23 @@ export default function PropertyWorkspace() {
         void requestAnalysis(choice, current, signal); return false;
       }
       startingRef.current = result;
-      updateFinance(applyStartingEstimates(financeRef.current, result.estimates, touched.current), true);
+      const edits = editedFinance(financeRef.current, touched.current);
+      updateFinance(applyStartingEstimates(edits, result.estimates, touched.current), true);
       return true;
     };
     try {
       for (const stage of ["sources", "model"] as const) {
         const result = await post<StartingResponse>("/api/estimates", { token: choice.token, revision: current, stage, ...(listingContext.current ? { listing: listingContext.current } : {}) }, signal);
         if (!apply(result)) return;
-        const saved = stage === "sources" && result.modelStatus === "available";
-        setStarting({ status: stage === "sources" && !saved ? "model" : "done", data: result });
-        if (saved) break;
+        const needsModel = stage === "sources" && result.modelStatus === "not_requested";
+        setStarting({ status: needsModel ? "model" : "done", data: result });
+        if (!needsModel) break;
       }
-    } catch {
+    } catch (error) {
       if (revision.current !== current || estimateSerial.current !== serial) return;
       const latest = startingRef.current;
-      setStarting(latest ? { status: "done", data: { ...latest, modelStatus: "unavailable", message: "Additional estimates are unavailable. Existing starting values remain; your edits were preserved." } } : { status: "unavailable", message: "Starting values could not be prepared. You can still enter assumptions and use the property records." });
+      const message = error instanceof Error ? error.message : "Starting values could not be prepared.";
+      setStarting(latest ? { status: "done", data: { ...latest, modelStatus: "unavailable", message: `${message} Previously supplied values and your edits are still shown.` } } : { status: "unavailable", message });
     }
     if (revision.current === current && estimateSerial.current === serial) void requestAnalysis(choice, current, signal);
   }

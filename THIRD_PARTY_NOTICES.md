@@ -1,10 +1,10 @@
 # Third-party software and data
 
-Direct runtime dependencies observed in the lockfile on October 22, 2026; typography and icons added October 26:
+Direct runtime dependencies in the lockfile:
 
 | Package | Version | License / source |
 |---|---|---|
-| Next.js | 16.4.2 | MIT, https://github.com/vercel/next.js |
+| Next.js | 16.4.6 | MIT, https://github.com/vercel/next.js |
 | React / React DOM | 19.3.1 | MIT, https://github.com/facebook/react |
 | Recharts | 3.10.1 | MIT, https://github.com/recharts/recharts |
 | Tailwind CSS | 4.3.3 | MIT, https://github.com/tailwindlabs/tailwindcss |
