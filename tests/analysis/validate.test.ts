@@ -35,6 +35,9 @@ describe("AI evidence guards", () => {
     expect(() => check("asking_price", "$420", "Asking $420,000", "Asking $420,000")).toThrow("complete amount");
     expect(() => check("asking_price", "$420", "Asking $420", "Asking $420,000")).toThrow("complete amount");
     expect(() => check("monthly_rent", "375", "Rent $2,375.50/mo", "Rent $2,375.50/mo")).toThrow("complete amount");
+    expect(() => check("monthly_rent", "375 per month", "Rent $2,375 per month", "Rent $2,375 per month")).toThrow("complete amount");
+    expect(() => check("monthly_rent", "$2,375 per week", "Rent $2,375 per week", "Rent $2,375 per week")).toThrow("period");
+    expect(check("monthly_rent", "$2,375.50 per month", "Rent $2,375.50 per month", "Rent $2,375.50 per month").candidates[0].claims[0].value).toBe("$2,375.50");
     expect(() => check("monthly_rent", "$2,375", "Rent $2,375.50/mo", "Rent $2,375.50/mo")).toThrow("complete amount");
     expect(check("asking_price", "420,000", "Asking $420,000.", "Asking $420,000.").candidates[0].claims[0].value).toBe("420,000");
     expect(check("monthly_rent", "$2,375.50", "Rent $2,375.50/mo", "Rent $2,375.50/mo").candidates[0].claims[0].value).toBe("$2,375.50");

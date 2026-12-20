@@ -31,7 +31,8 @@ export function validateExtraction(body: unknown, suppliedText: string) {
       if (claim.kind === "asking_price" && isRentalPrice(claim.snippet)) throw new Error("Advertised rent is not a purchase asking price.");
       if (claim.kind === "monthly_rent" && !/\/\s*(?:mo|month)\b|\bmonthly\b|\bper\s+month\b/i.test(claim.snippet)) throw new Error("Monthly rent requires an explicit rental period in its quotation.");
       if (claim.kind === "monthly_rent" && claim.snippet.includes(claim.value)) {
-        const amount = claim.value.match(/^(\$?\d+(?:,\d{3})*(?:\.\d{1,2})?)\s*\/\s*(?:mo|month)\b\.?$/i);
+        // Keep the full quotation, but pass just the amount to the price checks and rent calculator.
+        const amount = claim.value.match(/^(\$?\d+(?:,\d{3})*(?:\.\d{1,2})?)(?:\s*\/\s*(?:mo|month)|\s+(?:per\s+month|monthly))\.?$/i);
         if (amount) claim.value = amount[1];
       }
       if (!suppliedText.includes(claim.snippet) || !claim.snippet.includes(claim.value)) throw new Error("Unsupported claim quotation or value.");

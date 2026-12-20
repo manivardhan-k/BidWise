@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { baselineEstimates, validateModelEstimates, applyStartingEstimates, type EstimateEvidence } from "../../src/lib/finance/starting-estimates";
 import { emptyFinance } from "../../src/lib/finance/engines";
+import { verifiedReferencedExtraction } from "../../src/lib/analysis/source-lines";
 const records = { status: "available" as const, data: { pin: "0000_1_1", fetchedAt: "2026-10-23T00:00:00Z", publicationDate: "2025-01-01", geometryDate: null, facts: [
   { id: "class", label: "Class", value: "2 — Residential", status: "source_matched" as const, sourceUrl: "https://example.invalid/record", fetchedAt: "2026-10-23T00:00:00Z", sourceDate: null, caveat: "Residential tax class." },
   { id: "residential_units", label: "Units", value: 1, status: "source_matched" as const, sourceUrl: "https://example.invalid/record", fetchedAt: "2026-10-23T00:00:00Z", sourceDate: null, caveat: "Record." },
@@ -23,6 +24,19 @@ it("uses a quoted monthly rental advertisement for rent, never as a purchase pri
   expect(bundle.estimates.find(item => item.field === "rent.monthlyRent")).toMatchObject({ value: 2375, kind: "copied_claim" });
   expect(bundle.estimates.find(item => item.field === "flip.purchase")?.value).not.toBe(2375);
   expect(baselineEstimates(records, area, { ...listing, claims: [{ ...listing.claims[0], kind: "asking_price" as const }] }).estimates.some(item => item.field === "flip.purchase" && item.value === 2375)).toBe(false);
+});
+it.each(["$2,375 per month", "$2,375 monthly", "$2,375/month"])("prefills rent from a quoted %s and preserves the source line", value => {
+  const address = "10 Example Street, New Brunswick, NJ 08901";
+  const line = "For rent: " + value;
+  const result = verifiedReferencedExtraction({ candidates: [{
+    address, addressStartLine: 1, addressEndLine: 1,
+    claims: [{ kind: "monthly_rent", value, startLine: 2, endLine: 2 }],
+  }] }, address + "\n" + line);
+  const listing = result.data.candidates[0];
+  expect(listing.claims[0]).toMatchObject({ value: "$2,375", snippet: line });
+  const { estimates } = baselineEstimates(records, area, listing);
+  expect(estimates.find(item => item.field === "rent.monthlyRent")).toMatchObject({ value: 2375, kind: "copied_claim" });
+  expect(estimates.find(item => item.field === "flip.purchase")).toMatchObject({ value: 350000, kind: "area_benchmark" });
 });
 it("withholds copied amounts that overflow instead of placing infinity into an input", () => {
   const amount = "9".repeat(400);
