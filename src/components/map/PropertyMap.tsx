@@ -16,7 +16,17 @@ export default function PropertyMap({ property }: { property: PropertyIdentity |
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "unavailable">("idle");
   useEffect(() => {
     disposed.current = false;
-    return () => { if (mapDeadline.current) clearTimeout(mapDeadline.current); disposed.current = true; marker.current?.remove(); map.current?.remove(); map.current = null; };
+    // Property details can change the grid height without a window resize.
+    const observer = new ResizeObserver(() => map.current?.resize());
+    if (host.current) observer.observe(host.current);
+    return () => {
+      observer.disconnect();
+      if (mapDeadline.current) clearTimeout(mapDeadline.current);
+      disposed.current = true;
+      marker.current?.remove();
+      map.current?.remove();
+      map.current = null;
+    };
   }, []);
   useEffect(() => {
     latest.current = property;

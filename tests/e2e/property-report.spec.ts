@@ -42,6 +42,24 @@ test("keeps a source conflict visible before and after selecting a parcel with m
   await expect(page.getByText("The parcel was located, but its address", { exact: false })).toBeVisible();
   await expect(page.getByText("Parcel confirmed", { exact: true })).toHaveCount(0);
 });
+test("resizes the map when property details expand without a window resize", async ({ page }) => {
+  await setup(page);
+  await page.route("**/api/map-config", route => route.fulfill({ json: { token: "pk.fixture" } }));
+  // Exercise the real canvas with a local, tile-free style and no Mapbox requests.
+  await page.route("https://*.mapbox.com/**", route => {
+    if (new URL(route.request().url()).pathname.startsWith("/styles/")) {
+      return route.fulfill({ json: { version: 8, sources: {}, layers: [{ id: "background", type: "background" }] } });
+    }
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/"); await confirm(page);
+  await expect(page.locator(".map-caption")).toBeVisible();
+  const panel = page.locator(".map-panel");
+  await panel.evaluate(element => { element.style.minHeight = (element.clientHeight + 200) + "px"; });
+  await expect.poll(() => panel.evaluate(element =>
+    element.clientHeight - element.querySelector("canvas")!.clientHeight
+  )).toBe(0);
+});
 test("requires confirmation and preserves evidence during map and AI failures", async ({ page }) => {
   await setup(page);
   await page.route("**/api/analysis", route => route.fulfill({ status: 400, json: { error: "Property confirmation is invalid or expired. Search again." } }));
