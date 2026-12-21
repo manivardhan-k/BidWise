@@ -90,6 +90,16 @@ it("adapts analysis array constraints without accepting unsupported evidence", a
 
 describe("503-only configured free fallback", () => {
   function fallback() { configure(); vi.stubEnv("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"); }
+  it.each(["gemini-helium", "models/gemini-helium"])("uses low thinking only on %s and its retry", async model => {
+    fallback(); vi.stubEnv("GEMINI_MODEL", model); vi.useFakeTimers();
+    create.mockRejectedValueOnce({ status: 503 }).mockRejectedValueOnce({ status: 503 }).mockResolvedValueOnce({ output_text: '{"candidates":[]}' });
+    const pending = extractListing("123 Main St"); await vi.runAllTimersAsync();
+    expect(await pending).toMatchObject({ model: "gemini-3.5-flash-lite", fallbackFrom: model, attempts: 3 });
+    expect(create.mock.calls.map(([request]) => [request.model, request.generation_config?.thinking_level])).toEqual([
+      [model, "low"], [model, "low"], ["gemini-3.5-flash-lite", undefined],
+    ]);
+    expect(create.mock.calls.every(([request, options]) => request.store === false && options.maxRetries === 0 && options.timeout === 45_000)).toBe(true);
+  });
   it("keeps 3.8 preferred and makes one fallback attempt after two 503s", async () => {
     fallback(); vi.useFakeTimers();
     create.mockRejectedValueOnce({ status: 503 }).mockRejectedValueOnce({ status: 503 }).mockResolvedValueOnce({ output_text: '{"candidates":[]}' });

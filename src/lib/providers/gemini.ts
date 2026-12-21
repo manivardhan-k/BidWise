@@ -47,7 +47,10 @@ async function structured<T>(schema: z.ZodType<T>, systemInstruction: string, in
     // Own the retry budget rather than stacking SDK retries with app retries.
     const send = async (target = model) => {
       attempts += 1; activeModel = target;
-      return client.interactions.create({ ...request, model: target }, { timeout: 45_000, maxRetries: 0 });
+      // Helium's default reasoning can exceed the report deadline. Apply this per attempt so the fallback keeps its own defaults.
+      const settings = target === "gemini-helium" || target === "models/gemini-helium"
+        ? { generation_config: { thinking_level: "low" as const } } : {};
+      return client.interactions.create({ ...request, model: target, ...settings }, { timeout: 45_000, maxRetries: 0 });
     };
     const response = await send().catch(async error => {
       const failure = safeGeminiFailure(error);

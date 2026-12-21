@@ -7,7 +7,7 @@ import { z } from "zod";
 const option = (name: string) => process.argv.slice(2).find(arg => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
 const testCase = z.enum(["metadata", "logged", "minimal", "stable", "legacy"]).parse(option("case") ?? "metadata");
 const local = parseEnv(await readFile(".env.local", "utf8"));
-const model = z.enum(["gemini-3.8-flash", "gemini-3.5-flash-lite"]).parse(option("model") ?? local.GEMINI_MODEL);
+const model = z.enum(["gemini-helium", "gemini-3.8-flash", "gemini-3.5-flash-lite"]).parse(option("model") ?? local.GEMINI_MODEL);
 const key = local.GEMINI_API_KEY;
 if (!key) throw new Error("Configure GEMINI_API_KEY locally before this explicit diagnostic.");
 const prompt = "What is 2 + 2? Reply with one short sentence.";

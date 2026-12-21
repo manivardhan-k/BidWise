@@ -13,7 +13,14 @@ npm run dev
 
 Open the local app and click **Use a source example**, then **Find property**. Verify the block and lot before confirming. The sample at `75 Richardson St, New Brunswick, NJ` demonstrates live public records. Its listing availability is unknown. If port 3000 is occupied, run `npm run dev -- --port 3100`. [Open the app on port 3000](http://localhost:3000)
 
-Map rendering and AI features are optional. To enable them, run `cp -n .env.example .env.local` and edit that ignored file locally. Choose `AI_PROVIDER=groq` with `GROQ_API_KEY` and `GROQ_MODEL=openai/gpt-oss-120b`, or choose `AI_PROVIDER=gemini` with a Gemini key. Set `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` to a **public** token for the map. Check the corresponding account allowances before using live features. [.env.example](.env.example)
+Map rendering and AI features are optional. Run `cp -n .env.example .env.local` and edit the ignored file locally. Set `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` to a **public** token for the map. For AI, choose one provider in the [configuration template](.env.example) and confirm the free tier in your provider account.
+
+| Provider | Settings in `.env.local` | Server key |
+| --- | --- | --- |
+| Google | `AI_PROVIDER=gemini` and `GEMINI_MODEL=gemini-helium` | `GEMINI_API_KEY` |
+| Groq | `AI_PROVIDER=groq` and `GROQ_MODEL=openai/gpt-oss-120b` | `GROQ_API_KEY` |
+
+Restart BidWise after changing models. The selected provider receives listing text and report context. BidWise uses [low thinking](https://aistudio.google.com/docs/thinking) for Helium to help keep requests within 45 seconds. If configured, Gemini 3.5 Flash-Lite gets one attempt after two HTTP 503 responses. Leave `GEMINI_FALLBACK_MODEL` empty to use only the selected model. BidWise never switches providers automatically and keeps estimates separate by model.
 
 ## Using the property report
 
