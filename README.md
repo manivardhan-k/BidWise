@@ -40,19 +40,30 @@ BidWise keeps API keys in your ignored server environment file, not in client co
 
 ## Verification
 
-- `npm test` — provider/domain/identity/AI guards; no live model calls.
-- `npm run typecheck` and `npm run lint`.
-- `npm run build` — Next production build using its supported Webpack mode; the local sandbox blocks Turbopack's Tailwind worker port.
-- `npm start` — serve a successful production build.
-- `npm run test:e2e` runs the browser fixtures on a dedicated server on port 3180 with AI and Mapbox credentials cleared. Install Chromium with `npx playwright install chromium`, or run `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run test:e2e` with an installed Chrome. Set `PLAYWRIGHT_BASE_URL` to deliberately target a running test instance.
-- `npm run probe:gemini` — read-only metadata by default; add `-- --case=logged` to explicitly replay the fixed public arithmetic prompt once. See [API diagnosis](docs/gemini-api-diagnosis-2026-10-22.md).
-- `npm run probe:estimates` — source-only starting values for the public Richardson example, no model/map call. Add `-- --model` only for an explicit bounded Gemini cost-allowance check.
-- `npm run probe:data` — three public-building controls, or append up to three NJ addresses. Writes ignored local evidence; no owner fields requested.
-- `node --import tsx scripts/probe-ai.ts` — **explicit live free-tier probe**, only after local configuration and account verification. At most one delayed primary retry for HTTP503, then one configured free3.5 Flash-Lite fallback only if that retry also returns503; stops on all other failures. Normal tests never run it.
+### December 23, 2026
 
-On December 8, 2026, a fresh Node 24 install, production build, typecheck, lint, and **152 unit tests** passed. All **41 browser tests** passed against both the development and production servers. `npm audit` returned zero findings. The browser suite covers mobile accessibility scans, draft recovery, copied text, and PDF export. Live NJ address and parcel lookup, flood screening, and Census benchmarks populated the public example. The keyless browser flow matched hand calculations for resale and rental and downloaded the PDF at mobile width.
+On Node.js 26, type checking, linting, the production build and **157 unit tests** passed. All **42 browser tests** passed in Chrome against both the development and production servers. The browser suite uses fixtures with AI and map credentials disabled. It covers copied prices, late responses, draft recovery, mobile accessibility checks, map resizing and PDF export.
 
-The December check also confirmed AI model metadata, validated the public Mapbox token, and rendered the map and parcel marker with a local style fixture. Live generation and Mapbox tile loading depend on current account allowances and were last exercised in the October checkpoints. Broader live input coverage and manual screen-reader review remain open. [Groq verification](docs/groq-trial-2026-10-26.md) · [PDF verification](docs/pdf-report-2026-10-26.md) · [Usability review](docs/usability-review-2026-10-26.md)
+In the production build, selecting **Use a source example** exercised live public services without API keys. After parcel confirmation, the app returned 30 record fields, flood screening and Census benchmarks. The downloaded PDF included edited inputs and source links.
+
+To reproduce the rental calculation, enter the following hypothetical values in **Rental**. These are sample assumptions for checking the arithmetic.
+
+- Use $2,400 monthly rent, 5% vacancy and a 10% management fee on collected rent.
+- Enter annual costs of $7,200 tax, $1,200 insurance, $600 utilities, $0 HOA, $1,200 routine maintenance and $1,200 capital reserve.
+- Monthly cash should be **$1,102**. Change only vacancy to 10% and it should fall to **$994**.
+
+### Optional services
+
+A separate December 20 check used Gemini Helium and live Mapbox tiles. The copied phrase “$2,375 per month” populated monthly rent without setting a purchase price. All 17 numeric references in that sample report matched their inputs and linked to the corresponding evidence. The map loaded with its marker and attribution. Those results cover one example and the credentials in use at the time. They do not measure general model accuracy or confirm current availability.
+
+### Run the checks
+
+- Run `npm test`, `npm run typecheck`, `npm run lint` and `npm run build`. Use `npm start` to serve the production build.
+- Run `npx playwright install chromium` followed by `npm run test:e2e`, or use `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run test:e2e` with installed Chrome. The suite starts a dedicated server on port 3180. Set `PLAYWRIGHT_BASE_URL` only to target an existing test server.
+- `npm run probe:data` checks three public-building controls, or up to three supplied NJ addresses. `npm run probe:estimates` checks starting values for the public example without model or map calls.
+- `npm run probe:gemini` checks model metadata by default. The `-- --case=logged` option makes a generation request. The `-- --model` option for `probe:estimates` and `node --import tsx scripts/probe-ai.ts` also make live generation requests. Confirm your project tier and quotas before opting in. See [API diagnosis](docs/gemini-api-diagnosis-2026-10-22.md).
+
+Broader live input coverage and manual screen-reader review remain open. [Groq verification](docs/groq-trial-2026-10-26.md) · [PDF verification](docs/pdf-report-2026-10-26.md) · [Usability review](docs/usability-review-2026-10-26.md)
 
 See [data feasibility](docs/data-feasibility.md), [build handoff](docs/build-handoff.md), [approved specification](devpost/spec.md) and [checklist](devpost/checklist.md). The financial tools keep missing costs unknown, calculate Base/Downside resale and recurring rental cash separately, and mark AI commentary outdated after edits. Inputs/results are recomputed on the server for AI review; broader semantic acceptance remains separate. See [financial verification](docs/finance-verification.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
@@ -60,4 +71,4 @@ Groq trial: strict structured output plus quotation/evidence/numeric checks; a 4
 
 ## Hackathon materials
 
-The Devpost Learn skill pack guided the project from scope through implementation. [Scope](devpost/scope.md) · [Product requirements](devpost/prd.md) · [Technical specification](devpost/spec.md) · [Demo walkthrough](docs/hackathon-check-and-demo-2026-10-26.md)
+The Devpost Learn skill pack guided the project from scope through implementation. [Scope](devpost/scope.md) · [Product requirements](devpost/prd.md) · [Technical specification](devpost/spec.md) · [October 2026 demo script and historical checklist](docs/hackathon-check-and-demo-2026-10-26.md)
